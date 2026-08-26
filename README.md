@@ -20,22 +20,34 @@
 - 🧪 基于粉重与液重估算萃取率
 - 🌐 社区分享冲煮卡片
 
-## 快速启动（Docker）
+## 部署（Docker Compose）
 
 ```bash
 # 1. 克隆项目后进入目录
 cd BrewTimer
 
-# 2. 复制环境变量（可选，默认已配置本地开发）
+# 2. 配置环境变量（根目录 .env 供 compose 使用，必填，缺失会拒绝启动）
 cp .env.example .env
+# 编辑 .env：生产环境务必替换 MYSQL_ROOT_PASSWORD 和 SECRET_KEY
+# SECRET_KEY 可用 openssl rand -hex 32 生成
 
-# 3. 启动所有服务
-docker-compose up --build
+# 3. 构建并后台启动（前端为 Nginx 托管的生产构建，非 dev server）
+docker compose up -d --build
 
 # 4. 访问
-# 前端：http://localhost:5173
-# 后端 API 文档：http://localhost:8000/docs
+# 前端：http://localhost（端口由 .env 中 FRONTEND_PORT 控制，默认 80）
+# 后端 API 文档：http://localhost/docs
 ```
+
+## 本地开发（Docker，热更新）
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# 前端（Vite dev server）：http://localhost:5173
+# 后端：http://localhost:8000/docs，MySQL 暴露在本机 3306
+```
+
+> dev override 使用了 `!override` 语法，需要 Docker Compose v2.24+。
 
 ## 本地开发（不依赖 Docker）
 
@@ -47,11 +59,10 @@ docker-compose up --build
 CREATE DATABASE brewtimer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-修改 `backend/.env`：
+复制并修改后端环境变量（位于 backend 目录下）：
 
-```env
-DATABASE_URL=mysql+pymysql://root:your_password@localhost:3306/brewtimer
-SECRET_KEY=your-secret-key
+```bash
+cp backend/.env.example backend/.env
 ```
 
 ### 2. 启动后端
@@ -73,6 +84,16 @@ npm run dev
 ```
 
 访问 http://localhost:5173。
+
+## 测试与 CI
+
+```bash
+cd backend
+pytest   # 使用内存 SQLite，无需启动 MySQL
+```
+
+GitHub Actions（`.github/workflows/ci.yml`）会在 push / PR 时自动执行：
+后端 pytest → 前端 `vite build` → `docker compose build` 镜像构建验证。
 
 ## API 文档
 
@@ -114,9 +135,13 @@ BrewTimer/
 │   │   ├── api/             # API 封装
 │   │   ├── router/          # Vue Router
 │   │   └── assets/style.css # 主题样式
+│   ├── nginx.conf           # 生产 Nginx 配置（SPA 回退 + /api 反代）
 │   ├── package.json
-│   └── Dockerfile
-├── docker-compose.yml
+│   └── Dockerfile           # 多阶段：dev(Vite) / build / prod(Nginx)
+├── .github/workflows/ci.yml # CI：后端测试 + 前端构建 + 镜像构建
+├── .env.example             # Compose 环境变量模板（复制为根目录 .env）
+├── docker-compose.yml       # 生产部署（默认）
+├── docker-compose.dev.yml   # 本地开发 override（热更新）
 └── README.md
 ```
 
