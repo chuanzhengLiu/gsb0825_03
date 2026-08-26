@@ -8,7 +8,7 @@
 import os
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
-os.environ.setdefault("SECRET_KEY", "test-secret-key")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-ci-only-not-for-prod")
 
 import pytest
 from fastapi.testclient import TestClient

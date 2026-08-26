@@ -23,8 +23,8 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # 生产环境请限制为前端域名
-    allow_credentials=False,  # 使用 Bearer Token 认证，无需 Cookie；与通配符 origin 兼容
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=False,  # 使用 Bearer Token 认证，无需 Cookie
     allow_methods=["*"],
     allow_headers=["*"],
 )

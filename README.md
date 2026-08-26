@@ -20,51 +20,70 @@
 - 🧪 基于粉重与液重估算萃取率
 - 🌐 社区分享冲煮卡片
 
-## 快速启动（Docker）
+## Docker 部署（生产形态）
 
 ```bash
 # 1. 克隆项目后进入目录
 cd BrewTimer
 
-# 2. 复制环境变量（可选，默认已配置本地开发）
+# 2. 准备环境变量（compose 自动读取根目录 .env）
 cp .env.example .env
+# 编辑 .env：务必修改 MYSQL_ROOT_PASSWORD 和 SECRET_KEY
+# SECRET_KEY 可用 openssl rand -hex 32 生成
 
-# 3. 启动所有服务
-docker-compose up --build
+# 3. 启动（显式指定生产 compose，避免加载开发用 override）
+docker compose -f docker-compose.yml up -d --build
 
 # 4. 访问
-# 前端：http://localhost:5173
+# 前端（nginx 托管静态产物，/api 反代后端）：http://localhost:8080
 # 后端 API 文档：http://localhost:8000/docs
 ```
 
-## 本地开发（不依赖 Docker）
+生产形态说明：前端镜像为多阶段构建（Vite 构建 → nginx 托管），不包含 dev server；
+后端以非 root 用户运行 uvicorn；MySQL 端口仅绑定到 127.0.0.1，不对宿主机外网暴露。
 
-### 1. 启动 MySQL
+## 本地开发
 
-确保本地 MySQL 8 运行，并创建数据库：
+### 方式一：Docker（带热重载）
+
+直接 `docker compose up` 会自动合并 [docker-compose.override.yml](docker-compose.override.yml)：
+后端 `uvicorn --reload` 并挂载源码，前端走 Vite dev server。
+
+```bash
+cp .env.example .env   # 开发环境可直接使用示例值
+docker compose up
+```
+
+- 前端：http://localhost:5173（Vite，/api 自动代理到后端容器）
+- 后端：http://localhost:8000
+
+### 方式二：不依赖 Docker
+
+1. 启动本地 MySQL 8 并创建数据库：
 
 ```sql
 CREATE DATABASE brewtimer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-修改 `backend/.env`：
+2. 配置 `backend/.env`（可从 `backend/.env.example` 复制）：
 
 ```env
 DATABASE_URL=mysql+pymysql://root:your_password@localhost:3306/brewtimer
-SECRET_KEY=your-secret-key
+SECRET_KEY=dev-only-secret-key-change-me-0123456789
+DEBUG=true
 ```
 
-### 2. 启动后端
+3. 启动后端：
 
 ```bash
 cd backend
 python -m venv venv
 source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-dev.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-### 3. 启动前端
+4. 启动前端：
 
 ```bash
 cd frontend
@@ -73,6 +92,17 @@ npm run dev
 ```
 
 访问 http://localhost:5173。
+
+## 测试
+
+```bash
+cd backend
+pip install -r requirements.txt -r requirements-dev.txt
+pytest
+```
+
+测试使用内存 SQLite，无需 MySQL。CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）会在
+推送和 PR 时自动运行：后端 pytest、前端 `npm run build`、生产 Docker 镜像构建校验。
 
 ## API 文档
 
@@ -96,6 +126,10 @@ npm run dev
 
 ```
 BrewTimer/
+├── .github/workflows/ci.yml # CI：pytest + 前端构建 + 镜像构建
+├── .env.example             # 部署用环境变量模板（复制为 .env）
+├── docker-compose.yml       # 生产形态：nginx 前端 + uvicorn 后端 + MySQL
+├── docker-compose.override.yml  # 本地开发覆盖：热重载 + Vite dev server
 ├── backend/
 │   ├── app/
 │   │   ├── main.py          # FastAPI 入口
@@ -103,9 +137,11 @@ BrewTimer/
 │   │   ├── schemas.py       # Pydantic 校验模型
 │   │   ├── auth.py          # JWT 认证
 │   │   ├── database.py      # 数据库连接
-│   │   ├── config.py        # 配置
+│   │   ├── config.py        # 配置（密钥必填，启动时校验）
 │   │   └── routers/         # 业务路由
-│   ├── requirements.txt
+│   ├── tests/               # pytest（内存 SQLite）
+│   ├── requirements.txt     # 生产依赖
+│   ├── requirements-dev.txt # 测试依赖（pytest/httpx）
 │   └── Dockerfile
 ├── frontend/
 │   ├── src/
@@ -114,9 +150,9 @@ BrewTimer/
 │   │   ├── api/             # API 封装
 │   │   ├── router/          # Vue Router
 │   │   └── assets/style.css # 主题样式
+│   ├── nginx.conf           # 生产镜像 nginx 配置（SPA + /api 反代）
 │   ├── package.json
-│   └── Dockerfile
-├── docker-compose.yml
+│   └── Dockerfile           # 多阶段：dev / build / prod
 └── README.md
 ```
 
