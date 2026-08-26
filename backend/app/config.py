@@ -1,18 +1,19 @@
-from pydantic_settings import BaseSettings
 from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     app_name: str = "BrewTimer"
     debug: bool = False
 
-    database_url: str = "mysql+pymysql://root:brewtimer@db:3306/brewtimer"
-    secret_key: str = "change-me-in-production-brewtimer-secret-key"
+    # 无默认值：未通过环境变量 / .env 提供时启动即报错，杜绝用占位密钥上线
+    database_url: str
+    secret_key: str
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24 * 7  # 7 days
 
-    class Config:
-        env_file = ".env"
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
 @lru_cache()

@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-// 本地开发默认走 localhost；Docker 中通过 VITE_PROXY_TARGET 指向 backend 服务
+// 仅用于本地开发（npm run dev）的接口代理，默认走 localhost:8000；
+// Docker 部署时前端由 Nginx 托管并反代 /api，不经过此配置。
 const proxyTarget = process.env.VITE_PROXY_TARGET || 'http://localhost:8000'
 
 export default defineConfig({
