@@ -21,13 +21,18 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # 生产环境请限制为前端域名
-    allow_credentials=False,  # 使用 Bearer Token 认证，无需 Cookie；与通配符 origin 兼容
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+_origins = settings.cors_origins_list
+if not _origins and settings.debug:
+    _origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+if _origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 app.include_router(auth.router)
 app.include_router(users.router)
