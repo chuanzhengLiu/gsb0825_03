@@ -26,16 +26,23 @@
 # 1. 克隆项目后进入目录
 cd BrewTimer
 
-# 2. 复制环境变量（可选，默认已配置本地开发）
+# 2. 复制环境变量并填写密钥（必填 MYSQL_ROOT_PASSWORD / SECRET_KEY）
 cp .env.example .env
+# 生成一个随机 SECRET_KEY：
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 
 # 3. 启动所有服务
-docker-compose up --build
+docker compose up --build -d
 
 # 4. 访问
-# 前端：http://localhost:5173
+# 前端：http://localhost:5173        （可用 .env 的 FRONTEND_PORT 调整）
 # 后端 API 文档：http://localhost:8000/docs
 ```
+
+> 说明：前端为多阶段构建产物，由 Nginx 静态托管并反代 `/api` 到后端；
+> 数据库不对宿主机暴露端口，仅在 compose 内网供后端访问。
+> 所有密钥通过根目录 `.env` 注入，`.env` 不会被提交（见 `.gitignore`）。
+
 
 ## 本地开发（不依赖 Docker）
 
@@ -47,12 +54,14 @@ docker-compose up --build
 CREATE DATABASE brewtimer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-修改 `backend/.env`：
+修改 `backend/.env`（该文件不入库，需自行创建）：
 
 ```env
 DATABASE_URL=mysql+pymysql://root:your_password@localhost:3306/brewtimer
 SECRET_KEY=your-secret-key
 ```
+
+> `DATABASE_URL` 与 `SECRET_KEY` 为必填项，未提供时后端会启动失败。
 
 ### 2. 启动后端
 

@@ -1,16 +1,17 @@
+# 部署配置：所有密钥/端口均来自根目录 .env（见 .env.example）。
+# 未提供 MYSQL_ROOT_PASSWORD / SECRET_KEY 时会直接报错，避免用默认值上线。
 services:
   db:
     image: mysql:8.0
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: brewtimer
-      MYSQL_DATABASE: brewtimer
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-brewtimer}
     volumes:
       - mysql_data:/var/lib/mysql
-    ports:
-      - "3306:3306"
+    # 不再对外暴露 3306：数据库仅在 compose 内网被 backend 访问
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pbrewtimer"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -19,31 +20,21 @@ services:
     build: ./backend
     restart: always
     environment:
-      DATABASE_URL: mysql+pymysql://root:brewtimer@db:3306/brewtimer
-      SECRET_KEY: ${SECRET_KEY:-change-me-in-production-brewtimer-secret-key}
+      DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD}@db:3306/${MYSQL_DATABASE:-brewtimer}
+      SECRET_KEY: ${SECRET_KEY:?请在 .env 中设置 SECRET_KEY}
     ports:
-      - "8000:8000"
+      - "${BACKEND_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
-    volumes:
-      - ./backend/app:/app/app
 
   frontend:
     build: ./frontend
     restart: always
     ports:
-      - "5174:5173"
-    environment:
-      VITE_PROXY_TARGET: http://backend:8000
+      - "${FRONTEND_PORT:-5173}:80"
     depends_on:
       - backend
-    volumes:
-      - ./frontend/src:/app/src
-      - ./frontend/public:/app/public
-      - ./frontend/index.html:/app/index.html
-      - ./frontend/vite.config.js:/app/vite.config.js
-      - ./frontend/package.json:/app/package.json
 
 volumes:
   mysql_data:
